@@ -1,0 +1,76 @@
+buildscript {
+    repositories {
+        gradlePluginPortal()
+        maven { url = 'https://maven.minecraftforge.net/' }
+        mavenCentral()
+    }
+    dependencies {
+        def fg = project.findProperty('fgVersion') ?: '6.0.+'
+        classpath "net.minecraftforge.gradle:ForgeGradle:${fg}"
+    }
+}
+
+apply plugin: 'java'
+apply plugin: 'net.minecraftforge.gradle'
+
+group = 'com.example.tripleirondrops'
+version = '1.0.0'
+archivesBaseName = "triple_iron_drops-${project.findProperty('mcVersion') ?: '1.20.1'}"
+
+def mcVersion = project.findProperty('mcVersion') ?: '1.20.1'
+def forgeVersion = project.findProperty('forgeVersion') ?: '47.4.10'
+def packFormat = project.findProperty('packFormat') ?: '15'
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(
+        (mcVersion.startsWith('26.')) ? 25 : ((mcVersion == '1.20.6' || mcVersion.startsWith('1.21.')) ? 21 : 17)
+    )
+}
+
+minecraft {
+    mappings channel: 'official', version: mcVersion
+    runs {
+        configureEach {
+            workingDirectory project.file('run')
+            property 'forge.logging.console.level', 'debug'
+            mods {
+                triple_iron_drops { source sourceSets.main }
+            }
+        }
+        client {}
+        server { args '--nogui' }
+    }
+}
+
+dependencies {
+    minecraft "net.minecraftforge:forge:${mcVersion}-${forgeVersion}"
+}
+
+tasks.named('processResources', ProcessResources).configure {
+    inputs.property 'version', project.version
+    inputs.property 'mcVersion', mcVersion
+    inputs.property 'packFormat', packFormat
+    filesMatching('META-INF/mods.toml') {
+        expand mod_id: 'triple_iron_drops',
+               mod_name: 'Triple Iron Drops',
+               mod_version: project.version,
+               mc_version_range: mcVersion.startsWith('26.') ? '[26.4,)' : "[${mcVersion},${mcVersion == '1.18.2' ? '1.19' : mcVersion})",
+               forge_version: forgeVersion
+    }
+    filesMatching('pack.mcmeta') {
+        expand pack_format: packFormat
+    }
+}
+
+jar {
+    manifest {
+        attributes([
+            'Specification-Title': 'triple_iron_drops',
+            'Specification-Vendor': 'Triple Iron Drops',
+            'Specification-Version': '1',
+            'Implementation-Title': project.name,
+            'Implementation-Version': project.version
+        ])
+    }
+    finalizedBy 'reobfJar'
+}
