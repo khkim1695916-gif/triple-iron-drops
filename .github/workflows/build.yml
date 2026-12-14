@@ -1,0 +1,68 @@
+name: Build Forge JARs
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: MC ${{ matrix.mc }} / Forge ${{ matrix.forge }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { mc: '1.18.2', forge: '40.2.21', java: '17', gradle: '7.5.1', fg: '5.1.+', packFormat: '8' }
+          - { mc: '1.19.2', forge: '43.4.0', java: '17', gradle: '7.5.1', fg: '5.1.+', packFormat: '10' }
+          - { mc: '1.19.4', forge: '45.3.0', java: '17', gradle: '8.1.1', fg: '6.0.+', packFormat: '13' }
+          - { mc: '1.20.1', forge: '47.4.10', java: '17', gradle: '8.8', fg: '6.0.+', packFormat: '15' }
+          - { mc: '1.20.4', forge: '49.2.0', java: '17', gradle: '8.8', fg: '6.0.+', packFormat: '22' }
+          - { mc: '1.20.6', forge: '50.2.0', java: '21', gradle: '8.8', fg: '6.0.+', packFormat: '32' }
+          - { mc: '1.21.1', forge: '52.1.0', java: '21', gradle: '8.8', fg: '6.0.+', packFormat: '34' }
+          - { mc: '1.21.4', forge: '54.1.0', java: '21', gradle: '8.8', fg: '6.0.+', packFormat: '46' }
+          - { mc: '1.21.5', forge: '55.1.0', java: '21', gradle: '8.8', fg: '6.0.+', packFormat: '55' }
+          - { mc: '1.21.8', forge: '58.1.26', java: '21', gradle: '8.8', fg: '6.0.+', packFormat: '64' }
+          - { mc: '1.21.11', forge: '61.2.5', java: '21', gradle: '8.8', fg: '6.0.+', packFormat: '94' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: ${{ matrix.gradle }}
+      - name: Build mod
+        run: gradle build --no-daemon -PmcVersion=${{ matrix.mc }} -PforgeVersion=${{ matrix.forge }} -PfgVersion='${{ matrix.fg }}' -PpackFormat=${{ matrix.packFormat }}
+      - name: Stage JAR
+        run: |
+          mkdir -p dist
+          cp build/libs/*.jar dist/Triple_Iron_Drops_${{ matrix.mc }}_Forge_${{ matrix.forge }}.jar
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Triple-Iron-Drops-MC-${{ matrix.mc }}
+          path: dist/*.jar
+          if-no-files-found: error
+          retention-days: 30
+
+  release:
+    name: Publish successful JAR builds
+    needs: build
+    if: always() && needs.build.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-jars
+          pattern: Triple-Iron-Drops-MC-*
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: forge-jars-${{ github.run_number }}
+          name: Triple Iron Drops Forge JARs - Build ${{ github.run_number }}
+          files: release-jars/*.jar
+          generate_release_notes: true
